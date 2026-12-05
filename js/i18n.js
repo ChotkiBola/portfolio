@@ -36,6 +36,10 @@ window.I18N = {
     'dl.send': "Havolani o'zimga yuborish",
     'dl.copied': "Havola nusxalandi",
     'dl.btn': "Bepul yuklab olish",
+    'dl.apk': "Android uchun yuklab olish",
+    'dl.apkMeta': "Jonli fon, Android 8 va yangi, 3 MB",
+    'dl.apkNote': "O'rnatishda telefon noma'lum manbadan o'rnatishga ruxsat so'raydi: ruxsat bering.",
+    'dl.mobileOsmon': "Windows versiyasini kompyuterda yuklab oling.",
     'dl.note': "Windows ogohlantirsa: «Batafsil» → «Baribir ishga tushirish».",
   },
   ru: {
@@ -74,6 +78,10 @@ window.I18N = {
     'dl.send': "Отправить себе ссылку",
     'dl.copied': "Ссылка скопирована",
     'dl.btn': "Скачать бесплатно",
+    'dl.apk': "Скачать для Android",
+    'dl.apkMeta': "Живые обои, Android 8 и новее, 3 МБ",
+    'dl.apkNote': "При установке телефон попросит разрешить установку из неизвестного источника: разрешите.",
+    'dl.mobileOsmon': "Версию для Windows скачайте на компьютере.",
     'dl.note': "Если Windows предупредит: «Подробнее» → «Выполнить в любом случае».",
   },
   en: {
@@ -112,6 +120,10 @@ window.I18N = {
     'dl.send': "Send myself the link",
     'dl.copied': "Link copied",
     'dl.btn': "Download free",
+    'dl.apk': "Download for Android",
+    'dl.apkMeta': "Live wallpaper, Android 8 or newer, 3 MB",
+    'dl.apkNote': "Your phone will ask to allow installs from an unknown source: allow it.",
+    'dl.mobileOsmon': "Download the Windows version on a computer.",
     'dl.note': "If Windows warns you: “More info” → “Run anyway”.",
   },
 };
