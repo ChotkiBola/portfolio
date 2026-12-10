@@ -29,6 +29,8 @@ export const RULES = [
     dmFailedReply: "Sizga DM yoza olmadik 🙏 Iltimos, o'zingiz DM'ga \"osmon\" deb yozing, linkni darhol yuboraman 📩",
     // 7 kundan eski izohlar uchun (Instagram ularga shaxsiy xabar yuborishga ruxsat bermaydi)
     lateReply: "Kech qoldim 🙏 DM'ga \"osmon\" deb yozing, linkni darhol yuboraman 📩",
+    // Instagram limiti tugaganda izoh ostiga shu yoziladi; /api/ig-retry keyinroq DM'ni o'zi yuboradi
+    queuedReply: "Navbat ko'p 🙏 Linkni bir ozdan keyin DM'ga o'zim yuboraman 📩",
     publicReplies: [
       "DM'ga yubordim 📩",
       "Yubordim, DM'ni tekshiring 🙌",
@@ -58,6 +60,7 @@ export const RULES = [
       "Hali obuna bo'lmagansiz 🙂 @vaybbloger'ga obuna bo'ling, keyin \"Obuna bo'ldim ✅\" tugmasini qayta bosing.",
     dmFailedReply: "Sizga DM yoza olmadik 🙏 Iltimos, o'zingiz DM'ga \"qo'llanma\" deb yozing, darhol yuboraman 📩",
     lateReply: "Kech qoldim 🙏 DM'ga \"qo'llanma\" deb yozing, darhol yuboraman 📩",
+    queuedReply: "Navbat ko'p 🙏 Qo'llanmani bir ozdan keyin DM'ga o'zim yuboraman 📩",
     publicReplies: ["DM'ga yubordim 📩", "Yubordim, DM'ni tekshiring 🙌", "Qo'llanma DM'da 📩"],
     dm:
       "Mana va'da qilingan qo'llanma 👇\n" +
@@ -149,3 +152,5 @@ export function isReadyWord(text) {
 export function defaultGatedRule() {
   return RULES.find((r) => r.enabled && r.followersOnly) || null;
 }
+
+export const QUEUED_REPLY = "Navbat ko'p 🙏 Bir ozdan keyin DM'ga o'zim yuboraman 📩";

@@ -9,25 +9,8 @@
 //   IG_API_VERSION   - ixtiyoriy, standart: v25.0
 
 import crypto from 'node:crypto';
-import { log, igPost, igGet, sendMessage, sendGate } from './_lib/ig.js';
-import { matchRule, pick, ruleByName, isReadyWord, defaultGatedRule } from './_lib/rules.js';
-
-// Obunachimi? Bilib bo'lmasa (API xatosi) null qaytaradi.
-async function isFollower(igsid) {
-  const r = await igGet(`/${igsid}?fields=is_user_follow_business`);
-  if (!r.ok || typeof r.json.is_user_follow_business !== 'boolean') return null;
-  return r.json.is_user_follow_business;
-}
-
-// Obunachiga linkni beradi, obuna bo'lmaganga avval obuna bo'lishni so'raydi.
-async function deliver(igId, igsid, rule) {
-  if (!rule.followersOnly) return sendMessage(igId, { id: igsid }, rule.dm);
-  const follows = await isFollower(igsid);
-  log('follow_check', { rule: rule.name, follows });
-  // Instagram javob bermasa, odamni bloklamaymiz: linkni beramiz.
-  if (follows === false) return sendGate(igId, { id: igsid }, rule);
-  return sendMessage(igId, { id: igsid }, rule.dm);
-}
+import { log, igPost, sendMessage, sendGate, deliver, isRateLimited } from './_lib/ig.js';
+import { matchRule, pick, ruleByName, isReadyWord, defaultGatedRule, QUEUED_REPLY } from './_lib/rules.js';
 
 function validSignature(raw, header) {
   const secret = process.env.IG_APP_SECRET;
@@ -51,8 +34,14 @@ async function handleComment(igId, c) {
     ? await sendGate(igId, { comment_id: c.id }, { ...rule, gateText: rule.commentText })
     : await sendMessage(igId, { comment_id: c.id }, rule.dm);
   // DM yetib bormasa, "yubordim" deb yolg'on yozmaymiz: o'zi DM'ga yozishini so'raymiz.
-  const text = dm.ok ? pick(rule.publicReplies) : rule.dmFailedReply || "DM'ga yozing, linkni yuboraman 📩";
-  log('comment_result', { dm: dm.ok, error: dm.ok ? undefined : dm.json?.error?.message });
+  // Limit tugagan bo'lsa, odamni DM'ga yozishga undamaymiz (u ham javobsiz qoladi): /api/ig-retry keyinroq o'zi yuboradi.
+  const limited = !dm.ok && isRateLimited(dm);
+  const text = dm.ok
+    ? pick(rule.publicReplies)
+    : limited
+      ? rule.queuedReply || QUEUED_REPLY
+      : rule.dmFailedReply || "DM'ga yozing, linkni yuboraman 📩";
+  log('comment_result', { dm: dm.ok, limited, error: dm.ok ? undefined : dm.json?.error?.message });
   await igPost(`/${c.id}/replies`, { message: text });
 }
 

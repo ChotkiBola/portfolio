@@ -53,3 +53,20 @@ export async function sendGate(igId, recipient, rule) {
   return sendMessage(igId, recipient, `${rule.gateText}\n\nObuna bo'lgach, shu yerga "tayyor" deb yozing.`);
 }
 
+
+// Obunachimi? Bilib bo'lmasa (API xatosi) null qaytaradi.
+export async function isFollower(igsid) {
+  const r = await igGet(`/${igsid}?fields=is_user_follow_business`);
+  if (!r.ok || typeof r.json.is_user_follow_business !== 'boolean') return null;
+  return r.json.is_user_follow_business;
+}
+
+// Obunachiga linkni beradi, obuna bo'lmaganga avval obuna bo'lishni so'raydi.
+export async function deliver(igId, igsid, rule) {
+  if (!rule.followersOnly) return sendMessage(igId, { id: igsid }, rule.dm);
+  const follows = await isFollower(igsid);
+  log('follow_check', { rule: rule.name, follows });
+  // Instagram javob bermasa, odamni bloklamaymiz: linkni beramiz.
+  if (follows === false) return sendGate(igId, { id: igsid }, rule);
+  return sendMessage(igId, { id: igsid }, rule.dm);
+}
