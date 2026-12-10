@@ -10,6 +10,7 @@
 
 import crypto from 'node:crypto';
 import { log, igPost, sendMessage, sendGate, deliver, isRateLimited } from './_lib/ig.js';
+import { FAQ, matchFaq, aiReply } from './_lib/faq.js';
 import { matchRule, pick, ruleByName, isReadyWord, defaultGatedRule, QUEUED_REPLY } from './_lib/rules.js';
 
 function validSignature(raw, header) {
@@ -45,18 +46,42 @@ async function handleComment(igId, c) {
   await igPost(`/${c.id}/replies`, { message: text });
 }
 
-// DM: kalit so'z bo'lsa tayyor javob, bo'lmasa jim turamiz (odamga o'zingiz javob berasiz).
+// DM: kalit so'z → link; savol → tayyor javob; boshqasi → Groq AI (Osmon haqida bo'lsagina javob beradi).
 async function handleMessage(igId, m) {
   const msg = m.message;
   if (!msg || msg.is_echo) return;
   if (m.sender?.id === igId) return;
+  const to = { id: m.sender.id };
   const payload = msg.quick_reply?.payload || m.postback?.payload || '';
+  if (payload.startsWith('FAQ:')) {
+    const f = FAQ[payload.slice(4)];
+    log('dm', { faq: payload.slice(4), button: true });
+    if (f) await sendMessage(igId, to, f.text);
+    return;
+  }
+  const text = msg.text || '';
   let rule = null;
   if (payload.startsWith('CHECK:')) rule = ruleByName(payload.slice(6));
-  else if (msg.text) rule = matchRule(msg.text) || (isReadyWord(msg.text) ? defaultGatedRule() : null);
-  log('dm', { rule: rule?.name ?? null, button: Boolean(payload), text: rule || payload ? undefined : String(msg.text || (msg.attachments ? '[attachment]' : '')).slice(0, 40) });
-  if (!rule) return;
-  await deliver(igId, m.sender.id, rule);
+  else if (text) rule = matchRule(text) || (isReadyWord(text) ? defaultGatedRule() : null);
+  // "osmon iPhone'ga bormi?", "osmon o'rnatolmayapman" — savolga javob beramiz, linkni qayta tashlamaymiz.
+  const faq = !payload && text ? matchFaq(text) : null;
+  if (rule && !(faq && text.trim().split(/\s+/).length > 1)) {
+    log('dm', { rule: rule.name, button: Boolean(payload) });
+    await deliver(igId, m.sender.id, rule);
+    return;
+  }
+  if (faq) {
+    log('dm', { faq });
+    await sendMessage(igId, to, FAQ[faq].text);
+    return;
+  }
+  if (!text.trim()) {
+    log('dm', { rule: null, text: msg.attachments ? '[attachment]' : '' });
+    return;
+  }
+  const ai = await aiReply(text);
+  log('dm', { rule: null, ai: ai ? ai.relevant : 'off', text: ai?.relevant ? undefined : text.slice(0, 40) });
+  if (ai?.relevant) await sendMessage(igId, to, ai.reply);
 }
 
 export async function GET(request) {
@@ -75,6 +100,7 @@ export async function GET(request) {
     verifyToken: Boolean(process.env.IG_VERIFY_TOKEN),
     appSecret: Boolean(process.env.IG_APP_SECRET),
     accessToken: Boolean(process.env.IG_ACCESS_TOKEN),
+    groq: Boolean(process.env.GROQ_API_KEY),
   });
 }
 

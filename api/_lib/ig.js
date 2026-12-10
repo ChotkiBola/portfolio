@@ -63,10 +63,19 @@ export async function isFollower(igsid) {
 
 // Obunachiga linkni beradi, obuna bo'lmaganga avval obuna bo'lishni so'raydi.
 export async function deliver(igId, igsid, rule) {
-  if (!rule.followersOnly) return sendMessage(igId, { id: igsid }, rule.dm);
-  const follows = await isFollower(igsid);
-  log('follow_check', { rule: rule.name, follows });
-  // Instagram javob bermasa, odamni bloklamaymiz: linkni beramiz.
-  if (follows === false) return sendGate(igId, { id: igsid }, rule);
-  return sendMessage(igId, { id: igsid }, rule.dm);
+  if (rule.followersOnly) {
+    const follows = await isFollower(igsid);
+    log('follow_check', { rule: rule.name, follows });
+    // Instagram javob bermasa, odamni bloklamaymiz: linkni beramiz.
+    if (follows === false) return sendGate(igId, { id: igsid }, rule);
+  }
+  return sendWithHelp(igId, { id: igsid }, rule.dm);
+}
+
+// Link + ostida yordam tugmalari ("O'rnatolmadim", "Windows", "iPhone").
+export async function sendWithHelp(igId, recipient, text) {
+  const { HELP_BUTTONS } = await import('./faq.js');
+  const r = await sendRaw(igId, recipient, { text, quick_replies: HELP_BUTTONS });
+  if (r.ok || isRateLimited(r)) return r;
+  return sendMessage(igId, recipient, text);
 }
