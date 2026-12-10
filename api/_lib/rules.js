@@ -16,6 +16,8 @@ export const RULES = [
     enabled: true,
     // Faqat aniq kalit so'z: "link" kabi umumiy so'zlar boshqa reelslarda ham yozilsa, noto'g'ri link ketib qoladi.
     keywords: ['osmon', 'осмон', 'qor', 'қор'],
+    // "osmonni", "osmonga", "osmon❄️" ham ushlanadi
+    prefix: ['osmon'],
     // Izoh faqat "+" belgisidan iborat bo'lsa ham ishlaydi ("+", "++", "+ +").
     plus: true,
     followersOnly: true,
@@ -129,6 +131,7 @@ export function matchRule(text) {
     if (!rule.enabled) continue;
     if (onlyPlus && rule.plus) return rule;
     if (rule.keywords.some((k) => ws.has(normalize(k)))) return rule;
+    if (rule.prefix && [...ws].some((w) => rule.prefix.some((p) => w.startsWith(p)))) return rule;
     if (rule.fuzzy && [...ws].some((w) => fuzzyHit(w, rule.fuzzy))) return rule;
   }
   return null;

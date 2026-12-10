@@ -26,7 +26,7 @@ async function handleComment(igId, c) {
   if (!c?.id || !c.text) return;
   if (c.from?.id === igId) return; // o'zimizning javoblarimiz
   const rule = matchRule(c.text);
-  log('comment', { user: c.from?.username, rule: rule?.name ?? null });
+  log('comment', { user: c.from?.username, rule: rule?.name ?? null, text: rule ? undefined : String(c.text).slice(0, 40) });
   if (!rule) return;
   // Izohga shaxsiy javobda obunani tekshirib bo'lmaydi: odam hali yozishmagan.
   // Shuning uchun obuna sharti bo'lsa, avval tugma yuboramiz; tugmani bosganda tekshiramiz.
@@ -54,7 +54,7 @@ async function handleMessage(igId, m) {
   let rule = null;
   if (payload.startsWith('CHECK:')) rule = ruleByName(payload.slice(6));
   else if (msg.text) rule = matchRule(msg.text) || (isReadyWord(msg.text) ? defaultGatedRule() : null);
-  log('dm', { rule: rule?.name ?? null, button: Boolean(payload) });
+  log('dm', { rule: rule?.name ?? null, button: Boolean(payload), text: rule || payload ? undefined : String(msg.text || (msg.attachments ? '[attachment]' : '')).slice(0, 40) });
   if (!rule) return;
   await deliver(igId, m.sender.id, rule);
 }
