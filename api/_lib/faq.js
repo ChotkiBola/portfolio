@@ -1,6 +1,6 @@
 // DM'dagi savollarga tayyor javoblar (API'siz, bepul) va Groq AI orqali "aqlli" javob.
 //
-// Tartib: kalit so'z (rules.js) → tayyor savol-javob (shu fayl) → Groq AI (GROQ_API_KEY bo'lsa).
+// Tartib: kalit so'z (rules.js) → tayyor savol-javob (shu fayl) → AI: OpenAI, ishlamasa Groq.
 // AI xabar Osmon haqida emas deb topsa, bot jim turadi: shaxsiy suhbatlarga aralashmaydi.
 
 import { log } from './ig.js';
@@ -77,17 +77,40 @@ Qoidalar:
 
 Faqat JSON qaytar: {"relevant": true|false, "reply": "..."}`;
 
-// Groq (OpenAI'ga mos API). Kalit bo'lmasa yoki xato bo'lsa null qaytaradi.
+// AI javob: avval OpenAI (OPENAI_API_KEY), ishlamasa Groq (GROQ_API_KEY). Ikkalasi ham bo'lmasa null.
+const PROVIDERS = [
+  {
+    name: 'openai',
+    key: () => process.env.OPENAI_API_KEY,
+    url: 'https://api.openai.com/v1/chat/completions',
+    model: () => process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+  },
+  {
+    name: 'groq',
+    key: () => process.env.GROQ_API_KEY,
+    url: 'https://api.groq.com/openai/v1/chat/completions',
+    model: () => process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+  },
+];
+
 export async function aiReply(text) {
-  const key = (process.env.GROQ_API_KEY || '').trim();
-  if (!key) return null;
+  for (const p of PROVIDERS) {
+    const key = (p.key() || '').trim();
+    if (!key) continue;
+    const out = await ask(p, key, text);
+    if (out) return out; // xato bo'lsa keyingisiga o'tamiz
+  }
+  return null;
+}
+
+async function ask(p, key, text) {
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const res = await fetch(p.url, {
       method: 'POST',
       signal: AbortSignal.timeout(9000),
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+        model: p.model(),
         temperature: 0.3,
         max_tokens: 300,
         response_format: { type: 'json_object' },
@@ -99,19 +122,19 @@ export async function aiReply(text) {
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
-      log('ai_error', { status: res.status, error: j.error?.message });
+      log('ai_error', { provider: p.name, status: res.status, error: j.error?.message });
       return null;
     }
     const out = JSON.parse(j.choices?.[0]?.message?.content || '{}');
-    if (!out.relevant || typeof out.reply !== 'string' || !out.reply.trim()) return { relevant: false };
+    if (!out.relevant || typeof out.reply !== 'string' || !out.reply.trim()) return { relevant: false, provider: p.name };
     // Faqat o'z saytimiz linki qoladi; javob uzunligi cheklanadi.
     const reply = out.reply
       .replace(/https?:\/\/\S+/g, (u) => (u.startsWith(SITE) ? u : SITE))
       .trim()
       .slice(0, 600);
-    return { relevant: true, reply };
+    return { relevant: true, reply, provider: p.name };
   } catch (e) {
-    log('ai_error', { error: String(e?.message || e).slice(0, 120) });
+    log('ai_error', { provider: p.name, error: String(e?.message || e).slice(0, 120) });
     return null;
   }
 }

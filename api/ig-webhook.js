@@ -80,7 +80,7 @@ async function handleMessage(igId, m) {
     return;
   }
   const ai = await aiReply(text);
-  log('dm', { rule: null, ai: ai ? ai.relevant : 'off', text: ai?.relevant ? undefined : text.slice(0, 40) });
+  log('dm', { rule: null, ai: ai ? ai.relevant : 'off', provider: ai?.provider, text: ai?.relevant ? undefined : text.slice(0, 40) });
   if (ai?.relevant) await sendMessage(igId, to, ai.reply);
 }
 
@@ -100,6 +100,7 @@ export async function GET(request) {
     verifyToken: Boolean(process.env.IG_VERIFY_TOKEN),
     appSecret: Boolean(process.env.IG_APP_SECRET),
     accessToken: Boolean(process.env.IG_ACCESS_TOKEN),
+    openai: Boolean(process.env.OPENAI_API_KEY),
     groq: Boolean(process.env.GROQ_API_KEY),
   });
 }
