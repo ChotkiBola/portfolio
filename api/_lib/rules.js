@@ -37,7 +37,9 @@ export const RULES = [
     ],
     dm:
       `Salom! Mana Osmon 👇\n${SITE}\n\n` +
-      `"Bepul yuklab olish" tugmasini bosing. Windows ogohlantirish chiqarsa, ` +
+      `Osmon Android telefon va Windows kompyuter uchun bor, ikkalasi ham bepul.\n\n` +
+      `📱 Android: "Android uchun yuklab olish" tugmasini bosing. Telefon noma'lum manbadan o'rnatishga ruxsat so'rasa, ruxsat bering.\n\n` +
+      `💻 Windows: "Bepul yuklab olish" tugmasini bosing. Windows ogohlantirish chiqarsa, ` +
       `"Подробнее" → "Выполнить в любом случае" ni bosing.\n\n` +
       `Yoqsa, do'stlaringizga ham ulashing 🙌`,
   },
