@@ -9,8 +9,8 @@
 //   IG_API_VERSION   - ixtiyoriy, standart: v25.0
 
 import crypto from 'node:crypto';
-import { log, igPost, sendMessage, sendGate, deliver, isRateLimited } from './_lib/ig.js';
-import { FAQ, matchFaq, aiReply } from './_lib/faq.js';
+import { log, igPost, igGet, sendMessage, sendGate, deliver, isRateLimited } from './_lib/ig.js';
+import { FAQ, matchFaq, aiReply, aiEnabled } from './_lib/faq.js';
 import { matchRule, pick, ruleByName, isReadyWord, defaultGatedRule, QUEUED_REPLY } from './_lib/rules.js';
 
 function validSignature(raw, header) {
@@ -63,25 +63,47 @@ async function handleMessage(igId, m) {
   let rule = null;
   if (payload.startsWith('CHECK:')) rule = ruleByName(payload.slice(6));
   else if (text) rule = matchRule(text) || (isReadyWord(text) ? defaultGatedRule() : null);
-  // "osmon iPhone'ga bormi?", "osmon o'rnatolmayapman" — savolga javob beramiz, linkni qayta tashlamaymiz.
-  const faq = !payload && text ? matchFaq(text) : null;
-  if (rule && !(faq && text.trim().split(/\s+/).length > 1)) {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  // Faqat kalit so'z ("osmon", "osmon kerak") yoki tugma: linkni beramiz.
+  if (rule && (payload || words <= 2)) {
     log('dm', { rule: rule.name, button: Boolean(payload) });
     await deliver(igId, m.sender.id, rule);
-    return;
-  }
-  if (faq) {
-    log('dm', { faq });
-    await sendMessage(igId, to, FAQ[faq].text);
     return;
   }
   if (!text.trim()) {
     log('dm', { rule: null, text: msg.attachments ? '[attachment]' : '' });
     return;
   }
-  const ai = await aiReply(text);
-  log('dm', { rule: null, ai: ai ? ai.relevant : 'off', provider: ai?.provider, text: ai?.relevant ? undefined : text.slice(0, 40) });
-  if (ai?.relevant) await sendMessage(igId, to, ai.reply);
+  const faq = matchFaq(text);
+  // AI bor bo'lsa: suhbat tarixini ko'rib, aynan savolga javob beradi (linkni qayta tashlamaydi).
+  if (aiEnabled()) {
+    const ai = await aiReply(await history(igId, m.sender.id, text));
+    log('dm', { rule: rule?.name ?? null, faq, ai: ai ? ai.relevant : 'error', provider: ai?.provider, text: ai?.relevant ? undefined : text.slice(0, 40) });
+    if (ai?.relevant) return void (await sendMessage(igId, to, ai.reply));
+    if (ai) return; // AI "bu Osmon haqida emas" dedi: jim turamiz
+  }
+  // AI yo'q yoki ishlamadi: tayyor javoblar
+  if (faq) {
+    log('dm', { faq });
+    await sendMessage(igId, to, FAQ[faq].text);
+  } else if (rule) {
+    await deliver(igId, m.sender.id, rule);
+  }
+}
+
+// Shu odam bilan oxirgi xabarlar (eskidan yangiga). Olib bo'lmasa, faqat hozirgi xabar.
+async function history(igId, igsid, text) {
+  const r = await igGet(`/${igId}/conversations?platform=instagram&user_id=${igsid}&fields=messages.limit(8){message,from}`);
+  const data = r.ok ? r.json.data?.[0]?.messages?.data || [] : [];
+  if (!r.ok) log('history_error', { error: r.json?.error?.message });
+  const h = data
+    .slice()
+    .reverse()
+    .map((x) => ({ role: x.from?.id === igId ? 'assistant' : 'user', content: x.message || '' }))
+    .filter((x) => x.content);
+  const last = h[h.length - 1];
+  if (!last || last.role !== 'user' || last.content !== text) h.push({ role: 'user', content: text });
+  return h;
 }
 
 export async function GET(request) {

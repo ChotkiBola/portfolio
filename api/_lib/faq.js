@@ -69,61 +69,77 @@ Osmon haqida faktlar:
 - Windows: ogohlantirish chiqsa "Подробнее" → "Выполнить в любом случае".
 
 Qoidalar:
-- Agar xabar Osmon, ilova, fon, yuklab olish, o'rnatish yoki shu videoga oid bo'lmasa (salomlashish, shaxsiy gap, boshqa mavzu, reklama), relevant=false qil va javob yozma. Anvarbek o'zi javob beradi.
-- "Yordam", "qilolmayapman", "bo'lmayapti" kabi gaplar odatda Osmon'ni o'rnatish haqida: relevant=true va o'rnatish yo'riqnomasini qisqa ber.
+- Senga oldingi yozishma ham beriladi. Odamning OXIRGI xabariga, aynan u so'ragan narsaga javob ber. Umumiy yo'riqnomani qayta-qayta tashlama.
+- Linkni faqat odam link yoki yuklashni so'rasa VA suhbatda link hali berilmagan bo'lsa yoz. Link berilgan bo'lsa, "yuqoridagi link" deb ayt.
+- Har javobni "Salom" bilan boshlama. Odamdek, qisqa (1-3 gap), samimiy yoz. Bir xil gapni takrorlama.
+- Muammo aniq bo'lmasa ("bo'lmayapti", "yordam"), bitta aniqlashtiruvchi savol ber: qaysi qadamda to'xtadi, ekranda nima yozildi yoki telefon modeli qanaqa.
+- "Rahmat", "zo'r" kabi gaplarga qisqa javob ber ("Arzimaydi 😊"), agar suhbat Osmon haqida bo'lgan bo'lsa.
+- Agar xabar Osmon, ilova, fon, yuklab olish, o'rnatish yoki shu videoga oid bo'lmasa (shaxsiy gap, boshqa mavzu, reklama), relevant=false qil. Anvarbek o'zi javob beradi.
 - Faktlarda yo'q narsani o'ylab topma. Bilmasang: "Buni Anvarbek o'zi aytadi 🙏" de.
 - Faqat ${SITE} linkini ishlatishing mumkin, boshqa link yozma.
-- Javob 400 belgidan oshmasin.
+- Javob 350 belgidan oshmasin.
 
 Faqat JSON qaytar: {"relevant": true|false, "reply": "..."}`;
 
 // AI javob: avval OpenAI (OPENAI_API_KEY), ishlamasa Groq (GROQ_API_KEY). Ikkalasi ham bo'lmasa null.
+// history: [{ role: 'user'|'assistant', content }] eskidan yangiga, oxirgisi odamning hozirgi xabari.
 const PROVIDERS = [
   {
     name: 'openai',
     key: () => process.env.OPENAI_API_KEY,
     url: 'https://api.openai.com/v1/chat/completions',
-    model: () => process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+    models: () => [process.env.OPENAI_MODEL || 'gpt-4.1-mini'],
   },
   {
     name: 'groq',
     key: () => process.env.GROQ_API_KEY,
     url: 'https://api.groq.com/openai/v1/chat/completions',
-    model: () => process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    // Model topilmasa (404), keyingisi sinaladi
+    models: () => [process.env.GROQ_MODEL, 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].filter(Boolean),
   },
 ];
 
-export async function aiReply(text) {
+export const aiEnabled = () => PROVIDERS.some((p) => (p.key() || '').trim());
+
+export async function aiReply(history) {
+  if (typeof history === 'string') history = [{ role: 'user', content: history }];
+  const msgs = history
+    .filter((m) => m.content)
+    .slice(-8)
+    .map((m) => ({ role: m.role, content: String(m.content).slice(0, 600) }));
+  const linkGiven = msgs.some((m) => m.role === 'assistant' && m.content.includes(SITE));
+  const system = SYSTEM + `\n\nBu suhbatda link ${linkGiven ? 'ALLAQACHON berilgan: qayta yozma' : 'hali berilmagan'}.`;
   for (const p of PROVIDERS) {
     const key = (p.key() || '').trim();
     if (!key) continue;
-    const out = await ask(p, key, text);
-    if (out) return out; // xato bo'lsa keyingisiga o'tamiz
+    for (const model of p.models()) {
+      const out = await ask(p, key, model, system, msgs);
+      if (out === 'next-model') continue;
+      if (out) return out;
+      break; // boshqa xato: keyingi provayderga
+    }
   }
   return null;
 }
 
-async function ask(p, key, text) {
+async function ask(p, key, model, system, msgs) {
   try {
     const res = await fetch(p.url, {
       method: 'POST',
       signal: AbortSignal.timeout(9000),
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: p.model(),
-        temperature: 0.3,
+        model,
+        temperature: 0.5,
         max_tokens: 300,
         response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: SYSTEM },
-          { role: 'user', content: String(text).slice(0, 600) },
-        ],
+        messages: [{ role: 'system', content: system }, ...msgs],
       }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
-      log('ai_error', { provider: p.name, status: res.status, error: j.error?.message });
-      return null;
+      log('ai_error', { provider: p.name, model, status: res.status, error: j.error?.message });
+      return res.status === 404 ? 'next-model' : null;
     }
     const out = JSON.parse(j.choices?.[0]?.message?.content || '{}');
     if (!out.relevant || typeof out.reply !== 'string' || !out.reply.trim()) return { relevant: false, provider: p.name };
@@ -134,7 +150,7 @@ async function ask(p, key, text) {
       .slice(0, 600);
     return { relevant: true, reply, provider: p.name };
   } catch (e) {
-    log('ai_error', { provider: p.name, error: String(e?.message || e).slice(0, 120) });
+    log('ai_error', { provider: p.name, model, error: String(e?.message || e).slice(0, 120) });
     return null;
   }
 }
