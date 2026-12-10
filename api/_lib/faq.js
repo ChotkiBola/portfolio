@@ -6,6 +6,7 @@
 import { log } from './ig.js';
 
 const SITE = 'https://portfolio-nine-tau-3q07doew23.vercel.app';
+const TG = 'https://t.me/osmon_yukla'; // APK shu kanalda ham bor: saytdan tushunmaganlar uchun
 
 export const FAQ = {
   install: {
@@ -16,6 +17,7 @@ export const FAQ = {
       '2. Yuklangan faylni oching. Telefon ruxsat so\'rasa, "Ruxsat berish"ni bosing.\n' +
       '3. Play Protect oynasi chiqsa: "Подробнее" → "Всё равно установить" (Install anyway).\n' +
       '4. Osmon\'ni oching va "Fonga qo\'yish"ni bosing ❄️\n\n' +
+      `Saytdan tushunmasangiz, Telegram kanaldan yuklab oling: ${TG}\n` +
       "Baribir chiqmasa, qaysi qadamda to'xtaganingizni yozing 🙏",
   },
   windows: {
@@ -61,6 +63,7 @@ const SYSTEM = `Sen Instagram'dagi @vaybbloger (Anvarbek) akkauntining yordamchi
 Osmon haqida faktlar:
 - Osmon: bepul jonli fon ilovasi. Android telefon va Windows kompyuter uchun bor. iPhone uchun hozircha yo'q.
 - Yuklab olish: ${SITE} (Android uchun "Android uchun yuklab olish", Windows uchun "Bepul yuklab olish" tugmasi).
+- Android APK Telegram kanalda ham bor: ${TG}. Saytdan tushunmagan, yuklay olmagan yoki adashgan odamga shu kanalni tavsiya qil.
 - Fonda qor, yomg'ir, o'rik gullari, kuzgi barglar, qo'ng'izlar, yulduz yomg'iri; joylar: Toshkent teleminorasi, Chorsu, Farg'ona, Xiva, Buxoro, Registon.
 - Qorbola yasash, "Mening archam" (tilak, maqsad, rasm ilish), 31-dekabr salyuti bor.
 - Android'da o'rnatish: APK'ni oching, ruxsat bering. Play Protect chiqsa "Подробнее" → "Всё равно установить".
@@ -76,7 +79,7 @@ Qoidalar:
 - "Rahmat", "zo'r" kabi gaplarga qisqa javob ber ("Arzimaydi 😊"), agar suhbat Osmon haqida bo'lgan bo'lsa.
 - Agar xabar Osmon, ilova, fon, yuklab olish, o'rnatish yoki shu videoga oid bo'lmasa (shaxsiy gap, boshqa mavzu, reklama), relevant=false qil. Anvarbek o'zi javob beradi.
 - Faktlarda yo'q narsani o'ylab topma. Bilmasang: "Buni Anvarbek o'zi aytadi 🙏" de.
-- Faqat ${SITE} linkini ishlatishing mumkin, boshqa link yozma.
+- Faqat ${SITE} va ${TG} linklarini ishlatishing mumkin, boshqa link yozma.
 - Javob 350 belgidan oshmasin.
 
 Faqat JSON qaytar: {"relevant": true|false, "reply": "..."}`;
@@ -145,7 +148,7 @@ async function ask(p, key, model, system, msgs) {
     if (!out.relevant || typeof out.reply !== 'string' || !out.reply.trim()) return { relevant: false, provider: p.name };
     // Faqat o'z saytimiz linki qoladi; javob uzunligi cheklanadi.
     const reply = out.reply
-      .replace(/https?:\/\/\S+/g, (u) => (u.startsWith(SITE) ? u : SITE))
+      .replace(/https?:\/\/\S+/g, (u) => (u.startsWith(SITE) || u.startsWith(TG) ? u : SITE))
       .trim()
       .slice(0, 600);
     return { relevant: true, reply, provider: p.name };
