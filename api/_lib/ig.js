@@ -39,10 +39,24 @@ export async function sendRaw(igId, recipient, message) {
   // Instagram spamga qarshi cheklov qo'ysa, link bor xabarlar o'tmaydi: o'sha xabarni linksiz qayta yuboramiz.
   if (!r.ok && isSpamBlocked(r) && /https?:\/\//.test(message?.text || '')) {
     log('spam_block_fallback', {});
-    return igPost(`/${igId}/messages`, { recipient, message: { ...message, text: withoutLinks(message.text) } });
+    if (!(message.text || '').includes(SITE_HOST)) {
+      return igPost(`/${igId}/messages`, { recipient, message: { ...message, text: withoutLinks(message.text) } });
+    }
+    // sayt linki: bio'dan qanday olishni tushuntiramiz + belgilangan skrinshot
+    const t = await igPost(`/${igId}/messages`, { recipient, message: { ...message, text: BIO_HELP } });
+    await igPost(`/${igId}/messages`, { recipient, message: { attachment: { type: 'image', payload: { url: BIO_IMG } } } });
+    return t;
   }
   return r;
 }
+
+const SITE_HOST = 'portfolio-nine-tau-3q07doew23.vercel.app';
+const BIO_IMG = `https://${SITE_HOST}/downloads/osmon-bio-yoriqnoma.jpg`;
+const BIO_HELP =
+  "Instagram hozir link yuborishni vaqtincha blokladi 🙏 Linkni profilimdan olasiz:\n\n" +
+  "1. Profilimdagi «224.uz and 2 more» yozuvini bosing\n" +
+  "2. Ochilgan ro'yxatdan 3-chi «Osmon» linkini bosing 👇\n\n" +
+  "Telegram kanalda ham bor: @osmon_yukla";
 
 // "Мы ограничиваем частоту ... защитить наше сообщество от спама" (kod 368 va shunga o'xshash)
 export const isSpamBlocked = (r) =>
