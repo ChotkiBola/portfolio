@@ -50,7 +50,8 @@ export const isSpamBlocked = (r) =>
 
 export function withoutLinks(text) {
   return String(text)
-    .replace(/https?:\/\/t\.me\/(\w+)/g, 'Telegram: @$1')
+    .replace(/👇\s*\n?\s*https?:\/\/(?!t\.me)\S+/g, "linki profilimda (bio'da) 👆")
+    .replace(/(Telegram:?\s*)?https?:\/\/t\.me\/(\w+)/gi, 'Telegram: @$2')
     .replace(/https?:\/\/\S+/g, "profilimdagi linkda (bio'da) 👆");
 }
 
