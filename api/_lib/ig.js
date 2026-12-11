@@ -51,7 +51,7 @@ export async function sendRaw(igId, recipient, message) {
 }
 
 const SITE_HOST = 'portfolio-nine-tau-3q07doew23.vercel.app';
-const BIO_IMG = `https://${SITE_HOST}/downloads/osmon-bio-yoriqnoma.jpg`;
+const BIO_IMG = `https://${SITE_HOST}/assets/osmon-bio-yoriqnoma.jpg`;
 const BIO_HELP =
   "Instagram hozir link yuborishni vaqtincha blokladi 🙏 Linkni profilimdan olasiz:\n\n" +
   "1. Profilimdagi «224.uz and 2 more» yozuvini bosing\n" +
