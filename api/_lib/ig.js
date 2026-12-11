@@ -35,7 +35,23 @@ export async function igGet(path) {
 
 // Xabar yuborish (Unified login'da faqat akkaunt ID orqali ishlaydi; /me ishlamaydi).
 export async function sendRaw(igId, recipient, message) {
-  return igPost(`/${igId}/messages`, { recipient, message });
+  const r = await igPost(`/${igId}/messages`, { recipient, message });
+  // Instagram spamga qarshi cheklov qo'ysa, link bor xabarlar o'tmaydi: o'sha xabarni linksiz qayta yuboramiz.
+  if (!r.ok && isSpamBlocked(r) && /https?:\/\//.test(message?.text || '')) {
+    log('spam_block_fallback', {});
+    return igPost(`/${igId}/messages`, { recipient, message: { ...message, text: withoutLinks(message.text) } });
+  }
+  return r;
+}
+
+// "Мы ограничиваем частоту ... защитить наше сообщество от спама" (kod 368 va shunga o'xshash)
+export const isSpamBlocked = (r) =>
+  r?.json?.error?.code === 368 || /spam|спам|ограничиваем|limit how often/i.test(r?.json?.error?.message || '');
+
+export function withoutLinks(text) {
+  return String(text)
+    .replace(/https?:\/\/t\.me\/(\w+)/g, 'Telegram: @$1')
+    .replace(/https?:\/\/\S+/g, "profilimdagi linkda (bio'da) 👆");
 }
 
 // Meta so'rovlar limiti: bu holatda qayta urinish faqat limitni uzaytiradi.
